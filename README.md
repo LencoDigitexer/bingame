@@ -82,3 +82,41 @@ cargo run --release
 ```bash
 sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
 ```
+
+---
+
+## GitHub Pages (веб-версия)
+
+В репозитории настроен workflow `.github/workflows/pages.yml`, который автоматически собирает и публикует интерактивную веб-версию на **GitHub Pages** при каждом `push` в ветку `main` или `master`.
+
+Чтобы включить публикацию:
+1. Откройте **Settings → Pages** в вашем репозитории на GitHub.
+2. В разделе **Build and deployment → Source** выберите **GitHub Actions**.
+
+---
+
+## Автоматические релизы (`.exe`, `.AppImage`, `.deb`)
+
+Workflow `.github/workflows/release.yml` автоматически собирает и публикует в **GitHub Releases** готовые сборки:
+- `binary-game-<версия>-windows-x86_64.exe` — исполняемый файл Windows со встроенной иконкой;
+- `Binary_Game-<версия>-x86_64.AppImage` — портативный пакет Linux (собран в окружении Ubuntu 20.04, работает на Ubuntu 20.04, 22.04, 24.04 и др.);
+- `binary-game_<версия>_ubuntu20.04-22.04_amd64.deb` — `.deb`-пакет с совместимостью со старыми версиями Ubuntu (от 20.04 до 22.04 и новее);
+- `binary-game_<версия>_ubuntu22.04_amd64.deb` — нативный `.deb`-пакет для Ubuntu 22.04+.
+
+Для запуска релиза создайте тег или запустите workflow вручную во вкладке **Actions → Release Binaries**:
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+Установка `.deb` на Ubuntu:
+```bash
+sudo apt install ./binary-game_*_amd64.deb
+```
+
+Запуск `.AppImage`:
+```bash
+chmod +x Binary_Game-*-x86_64.AppImage
+./Binary_Game-*-x86_64.AppImage
+```
+

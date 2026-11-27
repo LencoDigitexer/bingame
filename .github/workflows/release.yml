@@ -1,0 +1,227 @@
+name: Release Binaries (.exe, .AppImage, .deb)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.1)"
+        required: false
+        default: "v1.0.1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows x86_64 (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Windows binary
+        run: cargo build --release
+
+      - name: Package .exe
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "target/release/binary-game.exe" "dist/binary-game-$version-windows-x86_64.exe"
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/*.exe
+
+  build-ubuntu-legacy:
+    name: Ubuntu 20.04+ Legacy (.deb & .AppImage)
+    runs-on: ubuntu-22.04
+    container:
+      image: ubuntu:20.04
+    steps:
+      - name: Install system dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config file \
+            desktop-file-utils libssl-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libgtk-3-dev \
+            libgl1-mesa-dev libegl1-mesa-dev
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build release binary (glibc 2.31 / Ubuntu 20.04+)
+        run: cargo build --release
+
+      - name: Build .deb package (Ubuntu 20.04 / 22.04+)
+        run: |
+          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          mkdir -p deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps dist
+          chmod 0755 deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps
+
+          install -m 0755 target/release/binary-game deb_pkg/usr/bin/binary-game
+          install -m 0644 assets/icon.png deb_pkg/usr/share/icons/hicolor/256x256/apps/binary-game.png
+
+          cat > deb_pkg/usr/share/applications/binary-game.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Binary Game
+          Comment=Программа для изучения двоичной системы счисления
+          Exec=/usr/bin/binary-game
+          Icon=binary-game
+          Terminal=false
+          Categories=Education;Game;
+          EOF
+          chmod 0644 deb_pkg/usr/share/applications/binary-game.desktop
+
+          cat > deb_pkg/DEBIAN/control <<EOF
+          Package: binary-game
+          Version: ${VERSION}
+          Section: education
+          Priority: optional
+          Architecture: amd64
+          Depends: libc6 (>= 2.31), libgl1, libx11-6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-render0, libxcb-shape0, libxcb-xfixes0
+          Maintainer: Binary Game Contributors
+          Description: Binary Game — программа для изучения двоичной системы счисления
+           Настольная реализация классической игры Binary Game на Rust.
+          EOF
+          chmod 0644 deb_pkg/DEBIAN/control
+
+          dpkg-deb --build --root-owner-group deb_pkg "dist/binary-game_${VERSION}_ubuntu20.04-22.04_amd64.deb"
+
+      - name: Build .AppImage package
+        run: |
+          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          mkdir -p AppDir/usr/bin AppDir/usr/share/icons/hicolor/256x256/apps dist
+          install -m 0755 target/release/binary-game AppDir/usr/bin/binary-game
+          install -m 0644 assets/icon.png AppDir/binary-game.png
+          install -m 0644 assets/icon.png AppDir/.DirIcon
+          install -m 0644 assets/icon.png AppDir/usr/share/icons/hicolor/256x256/apps/binary-game.png
+
+          cat > AppDir/binary-game.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Binary Game
+          Comment=Программа для изучения двоичной системы счисления
+          Exec=binary-game
+          Icon=binary-game
+          Terminal=false
+          Categories=Education;Game;
+          EOF
+
+          cat > AppDir/AppRun <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/binary-game" "$@"
+          EOF
+          chmod 0755 AppDir/AppRun
+
+          curl -fsSL -o appimagetool.AppImage "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool.AppImage
+          ./appimagetool.AppImage --appimage-extract
+          ARCH=x86_64 ./squashfs-root/AppRun AppDir "dist/Binary_Game-${VERSION}-x86_64.AppImage"
+
+      - name: Upload Ubuntu 20.04+ & AppImage artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-legacy-packages
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+
+  build-ubuntu-2204:
+    name: Ubuntu 22.04 (.deb)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libssl-dev libxcb-render0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxkbcommon-dev libgtk-3-dev \
+            libgl1-mesa-dev libegl1-mesa-dev
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release binary (Ubuntu 22.04)
+        run: cargo build --release
+
+      - name: Build .deb package (Ubuntu 22.04)
+        run: |
+          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          mkdir -p deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps dist
+          chmod 0755 deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps
+
+          install -m 0755 target/release/binary-game deb_pkg/usr/bin/binary-game
+          install -m 0644 assets/icon.png deb_pkg/usr/share/icons/hicolor/256x256/apps/binary-game.png
+
+          cat > deb_pkg/usr/share/applications/binary-game.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Binary Game
+          Comment=Программа для изучения двоичной системы счисления
+          Exec=/usr/bin/binary-game
+          Icon=binary-game
+          Terminal=false
+          Categories=Education;Game;
+          EOF
+          chmod 0644 deb_pkg/usr/share/applications/binary-game.desktop
+
+          cat > deb_pkg/DEBIAN/control <<EOF
+          Package: binary-game
+          Version: ${VERSION}
+          Section: education
+          Priority: optional
+          Architecture: amd64
+          Depends: libc6 (>= 2.35), libgl1, libx11-6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-render0, libxcb-shape0, libxcb-xfixes0
+          Maintainer: Binary Game Contributors
+          Description: Binary Game — программа для изучения двоичной системы счисления
+           Настольная реализация классической игры Binary Game на Rust (сборка под Ubuntu 22.04+).
+          EOF
+          chmod 0644 deb_pkg/DEBIAN/control
+
+          dpkg-deb --build --root-owner-group deb_pkg "dist/binary-game_${VERSION}_ubuntu22.04_amd64.deb"
+
+      - name: Upload Ubuntu 22.04 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu-2204-deb
+          path: dist/*.deb
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-ubuntu-legacy, build-ubuntu-2204]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
+          name: Binary Game ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
+          generate_release_notes: true
+          files: release-assets/*

@@ -57,7 +57,7 @@ export function RustCodePanel() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-800 pb-4">
         <div className="flex items-center gap-3">
           <img
-            src="/assets/aistudio/image_b3b8701c.png"
+            src={`${import.meta.env.BASE_URL}assets/aistudio/image_b3b8701c.png`}
             alt="Иконка Binary Game"
             className="h-10 w-10 rounded-lg border border-neutral-700"
           />

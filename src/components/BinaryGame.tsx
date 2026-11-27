@@ -252,7 +252,7 @@ export function BinaryGame() {
       <div className="flex items-center justify-between bg-gradient-to-b from-[#2b58b8] via-[#1c449b] to-[#14337a] px-2 py-1 text-white border-b border-[#0d2254]">
         <div className="flex items-center gap-1.5 min-w-0">
           <img
-            src="/assets/aistudio/image_b3b8701c.png"
+            src={`${import.meta.env.BASE_URL}assets/aistudio/image_b3b8701c.png`}
             alt="Binary Game Icon"
             className="h-4 w-4 rounded-[2px] shrink-0"
           />
