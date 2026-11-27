@@ -1,0 +1,6 @@
+{
+  "name": "Binary Game",
+  "description": "Программа для изучения двоичной системы счисления на Rust и интерактивная веб-версия.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
