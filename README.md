@@ -1,122 +1,108 @@
-# Binary Game (Rust)
+# Binary Game (вайбкод-клон для Linux на Rust)
 
-**Binary Game** — настольное приложение на **Rust** (`eframe` / `egui`) для изучения двоичной системы счисления, полностью повторяющее интерфейс и игровую логику классической версии программы (*Binary Game. Версия 1.0.1.35*).
+[![Репозиторий](https://img.shields.io/badge/GitHub-LencoDigitexer%2Fbingame-181717?logo=github)](https://github.com/LencoDigitexer/bingame)
+[![Веб-версия](https://img.shields.io/badge/GitHub%20Pages-Играть%20онлайн-0284c7)](https://lencodigitexer.github.io/bingame/)
+[![Релизы](https://img.shields.io/badge/Releases-.deb%20%7C%20.AppImage%20%7C%20.exe-f59e0b)](https://github.com/LencoDigitexer/bingame/releases)
 
-В отличие от оригинальной Flash-версии Cisco, программа:
-- не требует Flash-проигрывателя и работает нативно на **Windows, Linux и macOS**;
-- не содержит автоматически включающейся навязчивой музыки;
-- плавно увеличивает сложность по мере прохождения уровней;
-- использует встроенную иконку `assets/icon.png` / `assets/icon.ico` (и для окна программы, и для `.exe` в Windows).
+**Binary Game** — это **вайбкод-клон** программы для изучения двоичной системы счисления с сайта [kpolyakov.spb.ru/prog/bingame.htm](https://kpolyakov.spb.ru/prog/bingame.htm), написанный на **Rust** (`eframe` / `egui`) **для Linux** (а также собираемый под Windows, macOS и браузер).
+
+Оригинальная программа Константина Полякова была реализована под Windows как альтернатива Flash-игре Cisco, а данная версия переносит её интерфейс и механику в нативное Linux-приложение без Wine, Flash и навязчивой фоновой музыки.
+
+---
+
+## Скриншоты
+
+| Игровой процесс | Иконка приложения |
+| :---: | :---: |
+| ![Скриншот Binary Game](assets/screenshot.png) | ![Иконка Binary Game](assets/icon.png) |
+
+---
+
+## Онлайн-версия (GitHub Pages)
+
+Играть прямо в браузере без установки:  
+👉 **[https://lencodigitexer.github.io/bingame/](https://lencodigitexer.github.io/bingame/)**
+
+Публикация веб-версии выполняется автоматически через `.github/workflows/pages.yml` при каждом пуше в `main`.  
+*(В настройках репозитория: **Settings → Pages → Source → GitHub Actions**.)*
 
 ---
 
 ## Установка в одну команду
 
-### Из локальной папки проекта
-
-**Linux / macOS (Bash):**
+### Linux (Bash — установка из исходников с иконкой и ярлыком в меню)
 ```bash
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.sh | bash
 ```
 
-**Windows (PowerShell):**
+### Через Cargo (любая ОС, если установлен Rust)
+```bash
+cargo install --git https://github.com/LencoDigitexer/bingame.git --force && binary-game
+```
+
+### Windows (PowerShell)
 ```powershell
-powershell -ExecutionPolicy Bypass -File install.ps1
+irm https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.ps1 | iex
 ```
 
-**Через Cargo (любая ОС, если установлен Rust):**
+### Локально из клонированного репозитория
 ```bash
-cargo install --path . --force && binary-game
-```
-
-### Удалённая установка в одну команду (после публикации в Git)
-
-**Linux / macOS:**
-```bash
-BINARY_GAME_REPO="https://github.com/<USER>/<REPO>.git" bash <(curl -fsSL https://raw.githubusercontent.com/<USER>/<REPO>/main/install.sh)
-```
-
-**Windows (PowerShell):**
-```powershell
-$env:BINARY_GAME_REPO="https://github.com/<USER>/<REPO>.git"; irm https://raw.githubusercontent.com/<USER>/<REPO>/main/install.ps1 | iex
-```
-
-**Напрямую через Cargo из Git:**
-```bash
-cargo install --git https://github.com/<USER>/<REPO>.git --force && binary-game
+git clone https://github.com/LencoDigitexer/bingame.git && cd bingame && bash install.sh
 ```
 
 ---
 
-## Правила и интерфейс
+## Готовые пакеты (`.deb`, `.AppImage`, `.exe`)
 
-- **Верхняя панель**: текущий **Уровень**, иконка звезды и **Счёт**, а также синяя кнопка справки **`?`**.
-- **Заголовок и нижняя шкала**: степени двойки от $2^7$ до $2^0$ и их десятичные веса (`128, 64, 32, 16, 8, 4, 2, 1`).
-- **Цепочки битов**:
-  - **Слева** от цепочки указано десятичное число, которое нужно набрать.
-  - **Щелчком мыши** (или клавишами `1`–`8` для нижней строки) переключаются биты `0` / `1`.
-  - **Серые `0`** — незначащие нули слева от старшей единицы.
-  - **Синие `0`** — значащие нули справа от старшей единицы.
-  - **Оранжевые `1`** — установленные единичные биты.
-  - **Справа** показывается текущая сумма набранных битов (скрыта, если сумма равна `0`).
-- Как только набранное двоичное представление совпадает с заданным числом, цепочка исчезает (`+20` очков). Каждые **10** решённых цепочек уровень повышается.
-- Горячие клавиши: `1`–`8` — переключить бит нижней строки, `P` / `Esc` — пауза, `F1` — справка, `R` — новая игра.
+Скачать готовые сборки можно со страницы [GitHub Releases](https://github.com/LencoDigitexer/bingame/releases):
 
----
+- `binary-game_<версия>_ubuntu20.04-22.04_amd64.deb` — `.deb`-пакет, собранный в окружении Ubuntu 20.04 для совместимости со старыми версиями Ubuntu (от 20.04 до 22.04 и новее);
+- `binary-game_<версия>_ubuntu22.04_amd64.deb` — нативный `.deb`-пакет для Ubuntu 22.04+;
+- `Binary_Game-<версия>-x86_64.AppImage` — универсальный портативный пакет для Linux;
+- `binary-game-<версия>-windows-x86_64.exe` — версия для Windows со встроенной иконкой.
 
-## Структура проекта (Rust)
-
-- `Cargo.toml` — конфигурация пакета и зависимости (`eframe`, `image`, `rand`, `winres`)
-- `build.rs` — встраивание `assets/icon.ico` в бинарный файл Windows (`.exe`)
-- `src-rust/main.rs` — полный исходный код графического интерфейса и игровой логики
-- `assets/icon.png` и `assets/icon.ico` — иконка приложения
-- `install.sh` / `install.ps1` — установщики в одну команду
-
-## Ручная сборка и запуск
-
-```bash
-cargo run --release
-```
-
-Для Linux перед сборкой убедитесь, что установлены стандартные заголовки графической подсистемы (если ещё не установлены):
-```bash
-sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
-```
-
----
-
-## GitHub Pages (веб-версия)
-
-В репозитории настроен workflow `.github/workflows/pages.yml`, который автоматически собирает и публикует интерактивную веб-версию на **GitHub Pages** при каждом `push` в ветку `main` или `master`.
-
-Чтобы включить публикацию:
-1. Откройте **Settings → Pages** в вашем репозитории на GitHub.
-2. В разделе **Build and deployment → Source** выберите **GitHub Actions**.
-
----
-
-## Автоматические релизы (`.exe`, `.AppImage`, `.deb`)
-
-Workflow `.github/workflows/release.yml` автоматически собирает и публикует в **GitHub Releases** готовые сборки:
-- `binary-game-<версия>-windows-x86_64.exe` — исполняемый файл Windows со встроенной иконкой;
-- `Binary_Game-<версия>-x86_64.AppImage` — портативный пакет Linux (собран в окружении Ubuntu 20.04, работает на Ubuntu 20.04, 22.04, 24.04 и др.);
-- `binary-game_<версия>_ubuntu20.04-22.04_amd64.deb` — `.deb`-пакет с совместимостью со старыми версиями Ubuntu (от 20.04 до 22.04 и новее);
-- `binary-game_<версия>_ubuntu22.04_amd64.deb` — нативный `.deb`-пакет для Ubuntu 22.04+.
-
-Для запуска релиза создайте тег или запустите workflow вручную во вкладке **Actions → Release Binaries**:
-```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-Установка `.deb` на Ubuntu:
+**Установка `.deb` на Ubuntu / Debian:**
 ```bash
 sudo apt install ./binary-game_*_amd64.deb
 ```
 
-Запуск `.AppImage`:
+**Запуск `.AppImage`:**
 ```bash
 chmod +x Binary_Game-*-x86_64.AppImage
 ./Binary_Game-*-x86_64.AppImage
 ```
 
+---
+
+## Правила игры и интерфейс
+
+- **Верхняя панель**: текущий **Уровень**, звезда и **Счёт**, а также кнопка справки **`?`**.
+- **Заголовок и нижняя шкала**: степени двойки от $2^7$ до $2^0$ и их десятичные веса (`128, 64, 32, 16, 8, 4, 2, 1`).
+- **Цепочки битов**:
+  - **Слева** от цепочки указано целевое десятичное число.
+  - **Щелчком мыши** (или клавишами `1`–`8` для нижней строки) переключаются биты `0` / `1`.
+  - **Серые `0`** — незначащие нули слева от старшей единицы.
+  - **Синие `0`** — значащие нули справа от старшей единицы.
+  - **Оранжевые `1`** — установленные единицы.
+  - **Справа** отображается текущее десятичное значение набранного кода (скрыто, когда равно `0`).
+- Как только набранное число совпадает с заданным слева, строка исчезает (`+20` очков). Каждые **10** решённых строк уровень повышается, а скорость появления новых строк плавно растёт.
+- **Горячие клавиши**: `1`–`8` — переключить бит нижней строки, `P` / `Esc` — пауза, `F1` — справка, `R` — новая игра.
+
+---
+
+## Структура проекта
+
+- `src-rust/main.rs` — исходный код нативного приложения на Rust (`eframe` / `egui`)
+- `Cargo.toml` и `build.rs` — манифест Rust и встраивание иконки для Windows `.exe`
+- `assets/screenshot.png`, `assets/icon.png`, `assets/icon.ico` — скриншот и иконки приложения
+- `install.sh` / `install.ps1` — скрипты установки в одну команду
+- `.github/workflows/pages.yml` — автодеплой веб-версии на GitHub Pages
+- `.github/workflows/release.yml` — автосборка `.deb`, `.AppImage` и `.exe` в GitHub Releases
+- `src/` — интерактивная веб-версия (React + TypeScript + Vite)
+
+## Ручная сборка на Linux
+
+```bash
+sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev libgl1-mesa-dev libegl1-mesa-dev
+cargo run --release
+```

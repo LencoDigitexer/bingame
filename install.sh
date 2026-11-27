@@ -2,7 +2,7 @@
 set -euo pipefail
 
 APP_NAME="binary-game"
-REPO_URL="${BINARY_GAME_REPO:-https://github.com/example/binary-game.git}"
+REPO_URL="${BINARY_GAME_REPO:-https://github.com/LencoDigitexer/bingame.git}"
 
 echo "=== Установка Binary Game (Rust) ==="
 

@@ -24,7 +24,7 @@ if ((Test-Path ".\Cargo.toml") -and ((Get-Content ".\Cargo.toml" -Raw) -match 'n
     $workDir = (Get-Location).Path
     Write-Host "[2/3] Используем текущую директорию проекта: $workDir" -ForegroundColor Green
 } else {
-    $repoUrl = if ($env:BINARY_GAME_REPO) { $env:BINARY_GAME_REPO } else { "https://github.com/example/binary-game.git" }
+    $repoUrl = if ($env:BINARY_GAME_REPO) { $env:BINARY_GAME_REPO } else { "https://github.com/LencoDigitexer/bingame.git" }
     $cleanupDir = Join-Path $env:TEMP ("binary-game-" + [Guid]::NewGuid().ToString("N"))
     $workDir = Join-Path $cleanupDir "repo"
     Write-Host "[2/3] Клонируем репозиторий $repoUrl..." -ForegroundColor Yellow
