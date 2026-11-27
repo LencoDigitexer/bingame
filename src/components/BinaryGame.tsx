@@ -134,9 +134,12 @@ export function BinaryGame() {
     return () => window.clearInterval(timer);
   }, []);
 
+  const scheduledRemovalRef = useRef<Set<number>>(new Set());
+
   const resetGame = useCallback(() => {
     nextIdRef.current = 1;
     lastTargetRef.current = null;
+    scheduledRemovalRef.current.clear();
     setRows(createInitialRows());
     setScore(0);
     setSolvedCount(0);
@@ -177,36 +180,38 @@ export function BinaryGame() {
     }
   }, [score, bestScore]);
 
+  useEffect(() => {
+    for (const row of rows) {
+      if (row.solved && !scheduledRemovalRef.current.has(row.id)) {
+        scheduledRemovalRef.current.add(row.id);
+        const rowId = row.id;
+        window.setTimeout(() => {
+          scheduledRemovalRef.current.delete(rowId);
+          setRows((prev) => prev.filter((r) => r.id !== rowId));
+          setSolvedCount((c) => c + 1);
+          setScore((s) => s + POINTS_PER_ROW);
+        }, 170);
+      }
+    }
+  }, [rows]);
+
   const toggleBit = useCallback(
     (rowId: number, bitIndex: number) => {
       if (paused || showHelp || gameOver) return;
 
-      let matchedRowId: number | null = null;
       setRows((prev) =>
         prev.map((row) => {
           if (row.id !== rowId || row.solved) return row;
           const nextBits = [...row.bits];
           nextBits[bitIndex] = !nextBits[bitIndex];
           const val = computeValue(nextBits);
-          if (val === row.target) {
-            matchedRowId = row.id;
-            return { ...row, bits: nextBits, solved: true };
-          }
-          return { ...row, bits: nextBits };
+          return {
+            ...row,
+            bits: nextBits,
+            solved: val === row.target,
+          };
         }),
       );
-
-      if (matchedRowId !== null) {
-        const idToRemove = matchedRowId;
-        window.setTimeout(() => {
-          setRows((prev) => {
-            const next = prev.filter((r) => r.id !== idToRemove);
-            return next;
-          });
-          setSolvedCount((c) => c + 1);
-          setScore((s) => s + POINTS_PER_ROW);
-        }, 170);
-      }
     },
     [paused, showHelp, gameOver],
   );
@@ -221,10 +226,17 @@ export function BinaryGame() {
         const bitIdx = Number(e.key) - 1;
         setRows((prev) => {
           const bottom = prev.find((r) => !r.solved);
-          if (bottom) {
-            queueMicrotask(() => toggleBit(bottom.id, bitIdx));
-          }
-          return prev;
+          if (!bottom) return prev;
+          return prev.map((row) => {
+            if (row.id !== bottom.id) return row;
+            const nextBits = [...row.bits];
+            nextBits[bitIdx] = !nextBits[bitIdx];
+            return {
+              ...row,
+              bits: nextBits,
+              solved: computeValue(nextBits) === row.target,
+            };
+          });
         });
       } else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
         if (showHelp) {
@@ -241,7 +253,7 @@ export function BinaryGame() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameOver, resetGame, showHelp, toggleBit]);
+  }, [gameOver, resetGame, showHelp]);
 
   // Display rows stacked from bottom to top (index 0 at bottom)
   const displayRows = [...rows].reverse();

@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy Rust/WASM Web Version to GitHub Pages
 
 on:
   push:
@@ -23,13 +23,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Install Rust with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
         with:
-          node-version: "22"
+          targets: wasm32-unknown-unknown
 
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
+      - name: Install Trunk
+        uses: taiki-e/install-action@trunk
 
       - name: Compute GitHub Pages base path
         id: pages_base
@@ -42,10 +42,10 @@ jobs:
             echo "base=/${REPO_NAME}/" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build web app
-        env:
-          GITHUB_PAGES_BASE: ${{ steps.pages_base.outputs.base }}
-        run: npm run build
+      - name: Build Rust WASM app with Trunk
+        run: |
+          cp web.html index.html
+          trunk build --release --public-url "${{ steps.pages_base.outputs.base }}"
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

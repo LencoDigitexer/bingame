@@ -90,13 +90,13 @@ chmod +x Binary_Game-*-x86_64.AppImage
 
 ## Структура проекта
 
-- `src-rust/main.rs` — исходный код нативного приложения на Rust (`eframe` / `egui`)
+- `src-rust/main.rs` — единая кодовая база на Rust (`eframe` / `egui`) для Linux, Windows и Web (WebAssembly)
 - `Cargo.toml` и `build.rs` — манифест Rust и встраивание иконки для Windows `.exe`
-- `assets/screenshot.png`, `assets/icon.png`, `assets/icon.ico` — скриншот и иконки приложения
-- `install.sh` / `install.ps1` — скрипты установки в одну команду
-- `.github/workflows/pages.yml` — автодеплой веб-версии на GitHub Pages
-- `.github/workflows/release.yml` — автосборка `.deb`, `.AppImage` и `.exe` в GitHub Releases
-- `src/` — интерактивная веб-версия (React + TypeScript + Vite)
+- `web.html` — шаблон страницы для сборки Rust → WebAssembly через `Trunk`
+- `assets/screenshot.png`, `assets/icon.png`, `assets/icon.ico`, `assets/DejaVuSans-Bold.ttf` — скриншот, иконки и встроенный шрифт с кириллицей
+- `install.sh` / `install.ps1` — скрипты установки готового бинарника в одну команду
+- `.github/workflows/pages.yml` — автосборка Rust/WebAssembly-версии и публикация на GitHub Pages
+- `.github/workflows/release.yml` — автосборка бинарника Linux, `.deb`, `.AppImage` и `.exe` в GitHub Releases
 
 ## Ручная сборка на Linux
 
@@ -104,3 +104,12 @@ chmod +x Binary_Game-*-x86_64.AppImage
 sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev libgl1-mesa-dev libegl1-mesa-dev
 cargo run --release
 ```
+
+## Локальный запуск Rust WebAssembly-версии
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install trunk
+cp web.html index.html && trunk serve
+```
+

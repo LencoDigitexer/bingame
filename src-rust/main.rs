@@ -5,6 +5,7 @@ use eframe::egui::{
     Rect, Rounding, Sense, Shape, Stroke, Vec2,
 };
 use rand::Rng;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -1109,38 +1110,25 @@ fn random_with_popcount(rng: &mut impl Rng, count: usize) -> u8 {
 }
 
 fn configure_fonts(ctx: &egui::Context) {
-    let candidates = [
-        // Windows bold/regular fonts with full Cyrillic support
-        r"C:\Windows\Fonts\arialbd.ttf",
-        r"C:\Windows\Fonts\segoeuib.ttf",
-        r"C:\Windows\Fonts\arial.ttf",
-        // Linux fonts
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
-        // macOS fonts
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-        "/System/Library/Fonts/Supplemental/Arial.ttf",
-    ];
-
-    for path in candidates {
-        if let Ok(bytes) = std::fs::read(path) {
-            let mut fonts = FontDefinitions::default();
-            fonts
-                .font_data
-                .insert("system_cyrillic".to_owned(), FontData::from_owned(bytes));
-            fonts
-                .families
-                .entry(FontFamily::Proportional)
-                .or_default()
-                .insert(0, "system_cyrillic".to_owned());
-            ctx.set_fonts(fonts);
-            return;
-        }
-    }
+    let mut fonts = FontDefinitions::default();
+    fonts.font_data.insert(
+        "dejavu_bold".to_owned(),
+        FontData::from_static(include_bytes!("../assets/DejaVuSans-Bold.ttf")),
+    );
+    fonts
+        .families
+        .entry(FontFamily::Proportional)
+        .or_default()
+        .insert(0, "dejavu_bold".to_owned());
+    fonts
+        .families
+        .entry(FontFamily::Monospace)
+        .or_default()
+        .insert(0, "dejavu_bold".to_owned());
+    ctx.set_fonts(fonts);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_icon() -> egui::IconData {
     let png_bytes = include_bytes!("../assets/icon.png");
     let img = image::load_from_memory(png_bytes)
@@ -1154,6 +1142,7 @@ fn load_icon() -> egui::IconData {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn main() -> eframe::Result<()> {
     let icon = Arc::new(load_icon());
     let native_options = eframe::NativeOptions {
@@ -1170,4 +1159,42 @@ fn main() -> eframe::Result<()> {
         native_options,
         Box::new(|cc| Ok(Box::new(BinaryGameApp::new(cc)))),
     )
+}
+
+#[cfg(target_arch = "wasm32")]
+fn main() {
+    use eframe::wasm_bindgen::JsCast as _;
+
+    let web_options = eframe::WebOptions::default();
+
+    wasm_bindgen_futures::spawn_local(async {
+        let document = web_sys::window()
+            .expect("No window")
+            .document()
+            .expect("No document");
+
+        let canvas = document
+            .get_element_by_id("the_canvas_id")
+            .expect("Failed to find the_canvas_id")
+            .dyn_into::<web_sys::HtmlCanvasElement>()
+            .expect("the_canvas_id was not an HtmlCanvasElement");
+
+        let start_result = eframe::WebRunner::new()
+            .start(
+                canvas,
+                web_options,
+                Box::new(|cc| Ok(Box::new(BinaryGameApp::new(cc)))),
+            )
+            .await;
+
+        if let Some(loading_text) = document.get_element_id("loading_text") {
+            match start_result {
+                Ok(_) => loading_text.remove(),
+                Err(e) => {
+                    loading_text.set_inner_html("<p>Ошибка запуска WebAssembly-приложения.</p>");
+                    panic!("Failed to start eframe: {e:?}");
+                }
+            }
+        }
+    });
 }
