@@ -2,65 +2,64 @@
 set -euo pipefail
 
 APP_NAME="binary-game"
-REPO_URL="${BINARY_GAME_REPO:-https://github.com/LencoDigitexer/bingame.git}"
+REPO_SLUG="${BINARY_GAME_REPO_SLUG:-LencoDigitexer/bingame}"
+BINARY_URL="https://github.com/${REPO_SLUG}/releases/latest/download/binary-game-linux-x86_64"
+ICON_URL="https://raw.githubusercontent.com/${REPO_SLUG}/main/assets/icon.png"
 
-echo "=== Установка Binary Game (Rust) ==="
-
-# 1. Установка Rust (rustup), если cargo ещё не установлен
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "[1/4] Rust не найден. Устанавливаем rustup..."
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-  # shellcheck disable=SC1091
-  source "$HOME/.cargo/env"
-else
-  echo "[1/4] Rust уже установлен: $(cargo --version)"
+ARCH="$(uname -m)"
+if [ "$ARCH" != "x86_64" ] && [ "$ARCH" != "amd64" ]; then
+  echo "Внимание: готовый бинарник собран для x86_64 (ваша архитектура: $ARCH)." >&2
+  echo "Для сборки из исходников используйте: cargo install --git https://github.com/${REPO_SLUG}.git --force" >&2
+  exit 1
 fi
 
-# 2. Определение исходников (локальная папка или клонирование репозитория)
-WORK_DIR=""
-CLEANUP_DIR=""
-if [ -f "./Cargo.toml" ] && grep -q 'name = "binary-game"' "./Cargo.toml"; then
-  WORK_DIR="$(pwd)"
-  echo "[2/4] Используем текущую директорию проекта: $WORK_DIR"
-else
-  if ! command -v git >/dev/null 2>&1; then
-    echo "Ошибка: требуется git для загрузки исходного кода." >&2
-    exit 1
-  fi
-  CLEANUP_DIR="$(mktemp -d)"
-  WORK_DIR="$CLEANUP_DIR/binary-game"
-  echo "[2/4] Клонируем репозиторий $REPO_URL..."
-  git clone --depth 1 "$REPO_URL" "$WORK_DIR"
+if ! command -v curl >/dev/null 2>&1; then
+  echo "Ошибка: требуется утилита curl для скачивания бинарника." >&2
+  exit 1
 fi
 
-# 3. Сборка и установка бинарника в ~/.cargo/bin
-echo "[3/4] Компиляция release-сборки и установка..."
-cargo install --path "$WORK_DIR" --force
+BIN_DIR="$HOME/.local/bin"
+ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
+APP_DIR="$HOME/.local/share/applications"
 
-# 4. Установка иконки и ярлыка на Linux
-if [ "$(uname -s)" = "Linux" ] && [ -f "$WORK_DIR/assets/icon.png" ]; then
-  echo "[4/4] Установка иконки и .desktop ярлыка..."
-  ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
-  APP_DIR="$HOME/.local/share/applications"
-  mkdir -p "$ICON_DIR" "$APP_DIR"
-  cp "$WORK_DIR/assets/icon.png" "$ICON_DIR/$APP_NAME.png"
+mkdir -p "$BIN_DIR" "$ICON_DIR" "$APP_DIR"
 
-  cat > "$APP_DIR/$APP_NAME.desktop" <<EOF
+echo "=== Установка Binary Game (готовый Linux-бинарник, без Cargo) ==="
+echo "[1/3] Скачивание бинарника из GitHub Releases..."
+curl -fsSL "$BINARY_URL" -o "$BIN_DIR/$APP_NAME"
+chmod +x "$BIN_DIR/$APP_NAME"
+
+echo "[2/3] Установка иконки..."
+if [ -f "./assets/icon.png" ]; then
+  cp "./assets/icon.png" "$ICON_DIR/$APP_NAME.png"
+else
+  curl -fsSL "$ICON_URL" -o "$ICON_DIR/$APP_NAME.png"
+fi
+
+echo "[3/3] Создание ярлыка в меню приложений..."
+cat > "$APP_DIR/$APP_NAME.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Binary Game
 Comment=Программа для изучения двоичной системы счисления
-Exec=$HOME/.cargo/bin/$APP_NAME
+Exec=$BIN_DIR/$APP_NAME
 Icon=$ICON_DIR/$APP_NAME.png
 Terminal=false
 Categories=Education;Game;
 EOF
-fi
 
-if [ -n "$CLEANUP_DIR" ]; then
-  rm -rf "$CLEANUP_DIR"
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
 fi
 
 echo ""
-echo "Готово! Запустите игру командой:"
-echo "  $HOME/.cargo/bin/$APP_NAME"
+echo "Готово! Binary Game установлен в: $BIN_DIR/$APP_NAME"
+case ":$PATH:" in
+  *":$BIN_DIR:"*)
+    echo "Запуск: $APP_NAME"
+    ;;
+  *)
+    echo "Запуск: $BIN_DIR/$APP_NAME"
+    echo "(Добавьте $BIN_DIR в PATH: export PATH=\"\$HOME/.local/bin:\$PATH\")"
+    ;;
+esac

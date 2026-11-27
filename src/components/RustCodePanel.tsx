@@ -20,19 +20,19 @@ const FILES: { key: FileKey; label: string; content: string }[] = [
 
 const ONE_LINERS = [
   {
-    id: 'cargo',
-    title: 'Любая ОС (из Git в 1 команду)',
-    command: 'cargo install --git https://github.com/LencoDigitexer/bingame.git --force && binary-game',
-  },
-  {
     id: 'bash',
-    title: 'Linux / macOS (Bash в 1 команду)',
+    title: 'Linux (готовый бинарник без Cargo)',
     command: 'curl -fsSL https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.sh | bash',
   },
   {
     id: 'ps',
-    title: 'Windows (PowerShell в 1 команду)',
+    title: 'Windows (готовый .exe без Cargo)',
     command: 'irm https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.ps1 | iex',
+  },
+  {
+    id: 'cargo',
+    title: 'Сборка из исходников (Cargo)',
+    command: 'cargo install --git https://github.com/LencoDigitexer/bingame.git --force && binary-game',
   },
 ];
 

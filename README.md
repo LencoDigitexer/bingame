@@ -28,34 +28,32 @@
 
 ---
 
-## Установка в одну команду
+## Установка в одну команду (без Cargo и компиляции)
 
-### Linux (Bash — установка из исходников с иконкой и ярлыком в меню)
+Установщики автоматически скачивают готовый скомпилированный бинарник из [GitHub Releases](https://github.com/LencoDigitexer/bingame/releases) и создают ярлык с иконкой:
+
+### Linux (готовый бинарник x86_64, без Cargo)
 ```bash
 curl -fsSL https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.sh | bash
 ```
 
-### Через Cargo (любая ОС, если установлен Rust)
-```bash
-cargo install --git https://github.com/LencoDigitexer/bingame.git --force && binary-game
-```
-
-### Windows (PowerShell)
+### Windows (PowerShell, готовый `.exe` без Cargo)
 ```powershell
 irm https://raw.githubusercontent.com/LencoDigitexer/bingame/main/install.ps1 | iex
 ```
 
-### Локально из клонированного репозитория
+### Сборка из исходников через Cargo (опционально)
 ```bash
-git clone https://github.com/LencoDigitexer/bingame.git && cd bingame && bash install.sh
+cargo install --git https://github.com/LencoDigitexer/bingame.git --force && binary-game
 ```
 
 ---
 
-## Готовые пакеты (`.deb`, `.AppImage`, `.exe`)
+## Готовые пакеты (`.deb`, `.AppImage`, `.exe`, Linux binary)
 
-Скачать готовые сборки можно со страницы [GitHub Releases](https://github.com/LencoDigitexer/bingame/releases):
+Скачать готовые сборки можно со страницы [GitHub Releases](https://github.com/LencoDigitexer/bingame/releases) (обновляются автоматически при пуше в `main` или создании тега):
 
+- `binary-game-linux-x86_64` — готовый бинарник Linux (собран в Ubuntu 20.04, работает на Ubuntu 20.04+);
 - `binary-game_<версия>_ubuntu20.04-22.04_amd64.deb` — `.deb`-пакет, собранный в окружении Ubuntu 20.04 для совместимости со старыми версиями Ubuntu (от 20.04 до 22.04 и новее);
 - `binary-game_<версия>_ubuntu22.04_amd64.deb` — нативный `.deb`-пакет для Ubuntu 22.04+;
 - `Binary_Game-<версия>-x86_64.AppImage` — универсальный портативный пакет для Linux;

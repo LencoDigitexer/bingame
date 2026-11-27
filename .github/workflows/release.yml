@@ -1,7 +1,10 @@
-name: Release Binaries (.exe, .AppImage, .deb)
+name: Release Binaries (.exe, .AppImage, .deb, Linux binary)
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - "v*"
   workflow_dispatch:
@@ -9,14 +12,38 @@ on:
       tag:
         description: "Release tag (e.g. v1.0.1)"
         required: false
-        default: "v1.0.1"
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
+  meta:
+    name: Resolve Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag_name: ${{ steps.ver.outputs.tag_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version and tag
+        id: ver
+        run: |
+          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            echo "tag_name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [ -n "${{ inputs.tag }}" ]; then
+            echo "tag_name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag_name=v${VERSION}" >> "$GITHUB_OUTPUT"
+          fi
+
   build-windows:
     name: Windows x86_64 (.exe)
+    needs: meta
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -31,7 +58,7 @@ jobs:
       - name: Package .exe
         shell: pwsh
         run: |
-          $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          $version = "${{ needs.meta.outputs.version }}"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "target/release/binary-game.exe" "dist/binary-game-$version-windows-x86_64.exe"
 
@@ -42,8 +69,9 @@ jobs:
           path: dist/*.exe
 
   build-ubuntu-legacy:
-    name: Ubuntu 20.04+ Legacy (.deb & .AppImage)
-    runs-on: ubuntu-22.04
+    name: Ubuntu 20.04+ Legacy (binary, .deb, .AppImage)
+    needs: meta
+    runs-on: ubuntu-latest
     container:
       image: ubuntu:20.04
     steps:
@@ -68,12 +96,13 @@ jobs:
       - name: Build release binary (glibc 2.31 / Ubuntu 20.04+)
         run: cargo build --release
 
-      - name: Build .deb package (Ubuntu 20.04 / 22.04+)
+      - name: Package standalone Linux binary & .deb (Ubuntu 20.04 / 22.04+)
         run: |
-          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          VERSION="${{ needs.meta.outputs.version }}"
           mkdir -p deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps dist
           chmod 0755 deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps
 
+          install -m 0755 target/release/binary-game dist/binary-game-linux-x86_64
           install -m 0755 target/release/binary-game deb_pkg/usr/bin/binary-game
           install -m 0644 assets/icon.png deb_pkg/usr/share/icons/hicolor/256x256/apps/binary-game.png
 
@@ -98,7 +127,7 @@ jobs:
           Depends: libc6 (>= 2.31), libgl1, libx11-6, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libxcb-render0, libxcb-shape0, libxcb-xfixes0
           Maintainer: Binary Game Contributors
           Description: Binary Game — программа для изучения двоичной системы счисления
-           Настольная реализация классической игры Binary Game на Rust.
+           Настольная реализация классической игры Binary Game на Rust (совместима с Ubuntu 20.04+).
           EOF
           chmod 0644 deb_pkg/DEBIAN/control
 
@@ -106,7 +135,7 @@ jobs:
 
       - name: Build .AppImage package
         run: |
-          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          VERSION="${{ needs.meta.outputs.version }}"
           mkdir -p AppDir/usr/bin AppDir/usr/share/icons/hicolor/256x256/apps dist
           install -m 0755 target/release/binary-game AppDir/usr/bin/binary-game
           install -m 0644 assets/icon.png AppDir/binary-game.png
@@ -134,40 +163,48 @@ jobs:
           curl -fsSL -o appimagetool.AppImage "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
           chmod +x appimagetool.AppImage
           ./appimagetool.AppImage --appimage-extract
-          ARCH=x86_64 ./squashfs-root/AppRun AppDir "dist/Binary_Game-${VERSION}-x86_64.AppImage"
+          ARCH=x86_64 ./squashfs-root/AppRun --no-appstream AppDir "dist/Binary_Game-${VERSION}-x86_64.AppImage"
 
-      - name: Upload Ubuntu 20.04+ & AppImage artifacts
+      - name: Upload Linux binary, Ubuntu 20.04+ .deb & .AppImage artifacts
         uses: actions/upload-artifact@v4
         with:
           name: linux-legacy-packages
           path: |
+            dist/binary-game-linux-x86_64
             dist/*.deb
             dist/*.AppImage
 
   build-ubuntu-2204:
     name: Ubuntu 22.04 (.deb)
-    runs-on: ubuntu-22.04
+    needs: meta
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:22.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
       - name: Install system dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libssl-dev libxcb-render0-dev libxcb-shape0-dev \
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config \
+            libssl-dev libxcb-render0-dev libxcb-shape0-dev \
             libxcb-xfixes0-dev libxkbcommon-dev libgtk-3-dev \
             libgl1-mesa-dev libegl1-mesa-dev
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
       - name: Build release binary (Ubuntu 22.04)
         run: cargo build --release
 
       - name: Build .deb package (Ubuntu 22.04)
         run: |
-          VERSION=$(grep '^version =' Cargo.toml | head -n1 | cut -d'"' -f2)
+          VERSION="${{ needs.meta.outputs.version }}"
           mkdir -p deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps dist
           chmod 0755 deb_pkg/DEBIAN deb_pkg/usr/bin deb_pkg/usr/share/applications deb_pkg/usr/share/icons/hicolor/256x256/apps
 
@@ -209,7 +246,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [build-windows, build-ubuntu-legacy, build-ubuntu-2204]
+    needs: [meta, build-windows, build-ubuntu-legacy, build-ubuntu-2204]
     runs-on: ubuntu-latest
     steps:
       - name: Download all artifacts
@@ -218,10 +255,12 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Create GitHub Release
+      - name: Create or Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
-          name: Binary Game ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
+          tag_name: ${{ needs.meta.outputs.tag_name }}
+          name: Binary Game ${{ needs.meta.outputs.tag_name }}
           generate_release_notes: true
+          overwrite_files: true
+          make_latest: true
           files: release-assets/*
